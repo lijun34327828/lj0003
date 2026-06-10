@@ -56,7 +56,7 @@ export const useStore = () => {
   }
 
   const loadRooms = async () => {
-    const res = await api.rooms.list()
+    const res = await api.rooms.listAll()
     if (res.success && res.data) {
       state.rooms = res.data as Room[]
     }
@@ -64,7 +64,7 @@ export const useStore = () => {
   }
 
   const loadDevices = async () => {
-    const res = await api.devices.list()
+    const res = await api.devices.listAll()
     if (res.success && res.data) {
       state.devices = res.data as Device[]
     }
@@ -157,6 +157,8 @@ export const useStore = () => {
     users: computed(() => state.users),
     rooms: computed(() => state.rooms),
     devices: computed(() => state.devices),
+    activeRooms: computed(() => state.rooms.filter(r => r.isActive)),
+    activeDevices: computed(() => state.devices.filter(d => d.isActive)),
     schedules: computed(() => state.schedules),
     messages: computed(() => state.messages),
     unreadMessageCount: computed(() => state.unreadMessageCount),

@@ -18,9 +18,15 @@
         :key="room.id"
         class="overflow-hidden rounded-xl bg-white shadow-sm transition-shadow hover:shadow-md"
       >
-        <div class="h-32 bg-gradient-to-br from-blue-400 to-blue-600">
-          <div class="flex h-full items-end p-4">
+        <div :class="room.isActive ? 'h-32 bg-gradient-to-br from-blue-400 to-blue-600' : 'h-32 bg-gradient-to-br from-gray-400 to-gray-600'">
+          <div class="flex h-full items-end justify-between p-4">
             <h3 class="text-lg font-semibold text-white">{{ room.name }}</h3>
+            <span
+              class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium"
+              :class="room.isActive ? 'bg-white/20 text-white' : 'bg-white/20 text-white'"
+            >
+              {{ room.isActive ? '可用' : '停用' }}
+            </span>
           </div>
         </div>
         <div class="p-4">
@@ -76,12 +82,115 @@
       <Building2 class="mx-auto mb-3 h-12 w-12 text-gray-300" />
       <p class="text-gray-500">暂无会议室</p>
     </div>
+
+    <!-- 会议室编辑/新增弹窗 -->
+    <div
+      v-if="showModal"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      @click.self="closeModal"
+    >
+      <div class="w-full max-w-md rounded-xl bg-white shadow-xl">
+        <div class="flex items-center justify-between border-b border-gray-100 px-6 py-4">
+          <h2 class="text-lg font-semibold text-gray-900">
+            {{ editingId ? '编辑会议室' : '新增会议室' }}
+          </h2>
+          <button @click="closeModal" class="text-gray-400 hover:text-gray-600">
+            <X class="h-5 w-5" />
+          </button>
+        </div>
+
+        <form @submit.prevent="handleSubmit" class="space-y-4 px-6 py-5">
+          <div>
+            <label class="mb-1 block text-sm font-medium text-gray-700">会议室名称 *</label>
+            <input
+              v-model="form.name"
+              type="text"
+              required
+              placeholder="请输入会议室名称"
+              class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+            />
+          </div>
+
+          <div>
+            <label class="mb-1 block text-sm font-medium text-gray-700">容纳人数 *</label>
+            <input
+              v-model.number="form.capacity"
+              type="number"
+              min="1"
+              required
+              placeholder="请输入容纳人数"
+              class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+            />
+          </div>
+
+          <div>
+            <label class="mb-1 block text-sm font-medium text-gray-700">位置</label>
+            <input
+              v-model="form.location"
+              type="text"
+              placeholder="请输入会议室位置"
+              class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+            />
+          </div>
+
+          <div>
+            <label class="mb-1 block text-sm font-medium text-gray-700">设施（用逗号分隔）</label>
+            <input
+              v-model="facilitiesInput"
+              type="text"
+              placeholder="例如：投影仪,白板,视频会议"
+              class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+            />
+            <p class="mt-1 text-xs text-gray-500">多个设施用英文或中文逗号分隔</p>
+          </div>
+
+          <div>
+            <label class="mb-1 block text-sm font-medium text-gray-700">描述</label>
+            <textarea
+              v-model="form.description"
+              rows="3"
+              placeholder="请输入会议室描述"
+              class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+            ></textarea>
+          </div>
+
+          <div class="flex items-center">
+            <input
+              id="room-active"
+              v-model="form.isActive"
+              type="checkbox"
+              class="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+            />
+            <label for="room-active" class="ml-2 text-sm text-gray-700">会议室可用</label>
+          </div>
+
+          <p v-if="errorMsg" class="text-sm text-red-600">{{ errorMsg }}</p>
+
+          <div class="flex justify-end space-x-2 border-t border-gray-100 pt-4">
+            <button
+              type="button"
+              @click="closeModal"
+              class="rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
+            >
+              取消
+            </button>
+            <button
+              type="submit"
+              :disabled="saving"
+              class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+            >
+              {{ saving ? '保存中...' : '保存' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
-import { Plus, Users, MapPin, Building2 } from 'lucide-vue-next'
+import { computed, onMounted, reactive, ref } from 'vue'
+import { Plus, Users, MapPin, Building2, X } from 'lucide-vue-next'
 import type { Room } from '@/types'
 import { useStore } from '@/store'
 import { api } from '@/api'
@@ -91,58 +200,100 @@ const store = useStore()
 const rooms = computed(() => store.rooms.value)
 const canManage = computed(() => store.hasPermission('room:create'))
 
+const showModal = ref(false)
+const editingId = ref<string | null>(null)
+const saving = ref(false)
+const errorMsg = ref('')
+const facilitiesInput = ref('')
+
+const form = reactive({
+  name: '',
+  capacity: 10,
+  location: '',
+  description: '',
+  isActive: true,
+})
+
+const resetForm = () => {
+  form.name = ''
+  form.capacity = 10
+  form.location = ''
+  form.description = ''
+  form.isActive = true
+  facilitiesInput.value = ''
+  errorMsg.value = ''
+}
+
+const parseFacilities = (input: string): string[] => {
+  return input
+    .split(/[,，]/)
+    .map(f => f.trim())
+    .filter(f => f)
+}
+
 const handleCreate = () => {
-  const name = prompt('请输入会议室名称：')
-  if (!name) return
-
-  const capacity = prompt('请输入容纳人数：', '10')
-  if (!capacity) return
-
-  const location = prompt('请输入位置：', '') || ''
-  const description = prompt('请输入描述：', '') || ''
-  const facilitiesStr = prompt('请输入设施（用逗号分隔）：', '投影仪,白板') || ''
-  const facilities = facilitiesStr.split(',').map(f => f.trim()).filter(f => f)
-
-  api.rooms.create({
-    name,
-    capacity: parseInt(capacity),
-    location,
-    description,
-    facilities,
-  }).then(res => {
-    if (res.success) {
-      store.loadRooms()
-    } else {
-      alert(res.error || '创建失败')
-    }
-  })
+  editingId.value = null
+  resetForm()
+  showModal.value = true
 }
 
 const handleEdit = (room: Room) => {
-  const name = prompt('请输入会议室名称：', room.name)
-  if (!name) return
+  editingId.value = room.id
+  form.name = room.name
+  form.capacity = room.capacity
+  form.location = room.location
+  form.description = room.description || ''
+  form.isActive = room.isActive
+  facilitiesInput.value = room.facilities.join(', ')
+  errorMsg.value = ''
+  showModal.value = true
+}
 
-  const capacity = prompt('请输入容纳人数：', String(room.capacity))
-  if (!capacity) return
+const closeModal = () => {
+  showModal.value = false
+}
 
-  const location = prompt('请输入位置：', room.location) || ''
-  const description = prompt('请输入描述：', room.description || '') || ''
-  const facilitiesStr = prompt('请输入设施（用逗号分隔）：', room.facilities.join(', ')) || ''
-  const facilities = facilitiesStr.split(',').map(f => f.trim()).filter(f => f)
+const handleSubmit = async () => {
+  if (!form.name.trim()) {
+    errorMsg.value = '请输入会议室名称'
+    return
+  }
 
-  api.rooms.update(room.id, {
-    name,
-    capacity: parseInt(capacity),
-    location,
-    description,
+  if (!form.capacity || form.capacity < 1) {
+    errorMsg.value = '请输入有效的容纳人数'
+    return
+  }
+
+  saving.value = true
+  errorMsg.value = ''
+
+  const facilities = parseFacilities(facilitiesInput.value)
+
+  const payload = {
+    name: form.name.trim(),
+    capacity: form.capacity,
+    location: form.location.trim(),
+    description: form.description.trim(),
     facilities,
-  }).then(res => {
+    isActive: form.isActive,
+  }
+
+  try {
+    const res = editingId.value
+      ? await api.rooms.update(editingId.value, payload)
+      : await api.rooms.create(payload)
+
     if (res.success) {
-      store.loadRooms()
+      await store.loadRooms()
+      showModal.value = false
     } else {
-      alert(res.error || '更新失败')
+      errorMsg.value = res.error || '保存失败'
     }
-  })
+  } catch (e) {
+    errorMsg.value = '保存失败，请稍后重试'
+  } finally {
+    saving.value = false
+  }
 }
 
 const handleDelete = (room: Room) => {

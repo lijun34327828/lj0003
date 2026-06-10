@@ -338,8 +338,8 @@ const conflicts = ref<ConflictInfo[]>([])
 const isEdit = computed(() => !!props.schedule)
 
 const users = computed(() => store.users.value)
-const rooms = computed(() => store.rooms.value)
-const devices = computed(() => store.devices.value)
+const rooms = computed(() => store.activeRooms.value)
+const devices = computed(() => store.activeDevices.value)
 
 const colors = [
   { value: '#3b82f6', label: '蓝色' },
